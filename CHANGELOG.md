@@ -1314,3 +1314,11 @@ operators).
   the UI, excluded from `criterion_coverage`, and scale report confidence
   down (to 0 when every score is a placeholder).
 - `sqlalchemy[asyncio]`: SQLAlchemy 2.1 no longer installs `greenlet` itself.
+
+## Cross-session ID collision fix
+
+- Agent-minted ids (`src-rq-1-0`, `assumption-plan-0`) are only unique within
+  one run, but were used as primary keys. With a persistent database a later
+  session could fail on save, or attach its rows to an earlier session's.
+  Normalized tables now prefix the session id; the `state_snapshot` the API
+  reads keeps the original ids. Rows written before this keep their old keys.

@@ -182,8 +182,8 @@ async def test_update_persists_full_state_and_normalized_tables() -> None:
 
     async with repo._sessionmaker() as db:  # noqa: SLF001 - inspecting persistence internals in a test
         assert (await db.get(ResearchSessionORM, research_id)) is not None
-        assert (await db.get(SourceORM, "src-1")) is not None
-        assert (await db.get(ClaimORM, "claim-1")) is not None
+        assert (await db.get(SourceORM, f"{research_id.hex}:src-1")) is not None
+        assert (await db.get(ClaimORM, f"{research_id.hex}:claim-1")) is not None
         plan_row = (
             await db.execute(select(ResearchPlanORM).where(ResearchPlanORM.session_id == research_id))
         ).scalar_one()
@@ -221,12 +221,12 @@ async def test_update_persists_phase4_risks_assumptions_decision_scores() -> Non
     assert fetched.state.decision_matrix.recommended == "Build"
 
     async with repo._sessionmaker() as db:  # noqa: SLF001 - inspecting persistence internals in a test
-        risk_row = await db.get(RiskORM, "risk-0-financial")
+        risk_row = await db.get(RiskORM, f"{research_id.hex}:risk-0-financial")
         assert risk_row is not None
         assert risk_row.severity == 0.444
         assert risk_row.evidence_ids == ["ev-1"]
 
-        assumption_row = await db.get(AssumptionORM, "assumption-0")
+        assumption_row = await db.get(AssumptionORM, f"{research_id.hex}:assumption-0")
         assert assumption_row is not None
         assert assumption_row.origin == "hypothetical"
 
@@ -287,3 +287,24 @@ async def test_record_audit_writes_a_row() -> None:
         assert len(rows) == 1
         assert rows[0].actor == "fact_checker"
         assert rows[0].payload == {"ok": True}
+
+
+async def test_two_sessions_with_identical_agent_ids_both_persist() -> None:
+    """Agents mint ids like `src-1` per run, so they repeat across sessions."""
+    repo = SessionRepository(_in_memory_settings())
+    first, second = uuid4(), uuid4()
+    for research_id in (first, second):
+        await repo.create(
+            ResearchSession(research_id=research_id, status="completed", state=_full_state(research_id))
+        )
+
+    async with repo._sessionmaker() as db:
+        for model in (SourceORM, ClaimORM, RiskORM, AssumptionORM):
+            rows = (await db.execute(select(model))).scalars().all()
+            assert len(rows) == 2, model.__name__
+        claims = (await db.execute(select(ClaimORM))).scalars().all()
+        assert all(c.source_id.startswith(c.session_id.hex) for c in claims)
+    loaded = await repo.get(second)
+    assert loaded is not None
+    assert loaded.state.sources[0].id == "src-1"
+    await repo.dispose()

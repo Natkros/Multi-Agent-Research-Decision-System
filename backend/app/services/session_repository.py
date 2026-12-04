@@ -63,6 +63,14 @@ class ResearchSession(BaseModel):
     error: str | None = None
 
 
+def _row_id(session_id: UUID, local_id: str) -> str:
+    """Primary key for an agent-minted id. Agents only guarantee uniqueness
+    within one run (`src-rq-1-0`, `assumption-plan-0`), so the normalized
+    tables prefix the session. `state_snapshot`, which the API reads, keeps
+    the ids unchanged."""
+    return f"{session_id.hex}:{local_id}"
+
+
 class SessionRepository:
     """Async-safe, Postgres-backed (sqlite-in-tests) store of
     `research_id -> ResearchSession`."""
@@ -234,10 +242,10 @@ class SessionRepository:
         await db.execute(delete(DecisionScoreORM).where(DecisionScoreORM.session_id == session.research_id))
         if state.plan is not None:
             await self._upsert_plan(db, session.research_id, state)
-        await self._upsert_sources(db, state)
+        await self._upsert_sources(db, session.research_id, state)
         await self._upsert_documents(db, session.research_id, state)
         await self._upsert_claims(db, session.research_id, state)
-        await self._upsert_evidence(db, state)
+        await self._upsert_evidence(db, session.research_id, state)
         await self._upsert_contradictions(db, session.research_id, state)
         await self._upsert_risks(db, session.research_id, state)
         await self._upsert_assumptions(db, session.research_id, state)
@@ -287,13 +295,15 @@ class SessionRepository:
                 )
             )
 
-    async def _upsert_sources(self, db: AsyncSession, state: ResearchState) -> None:
+    async def _upsert_sources(
+        self, db: AsyncSession, session_id: UUID, state: ResearchState
+    ) -> None:
         for source in state.sources:
-            row = await db.get(SourceORM, source.id)
+            row = await db.get(SourceORM, _row_id(session_id, source.id))
             if row is None:
                 db.add(
                     SourceORM(
-                        id=source.id,
+                        id=_row_id(session_id, source.id),
                         title=source.title,
                         url=source.url,
                         publisher=source.publisher,
@@ -317,7 +327,7 @@ class SessionRepository:
         for doc in state.retrieved_documents:
             db.add(
                 DocumentORM(
-                    source_id=doc.source_id,
+                    source_id=_row_id(session_id, doc.source_id),
                     session_id=session_id,
                     relevant_passage=doc.relevant_passage,
                     relevance_score=doc.relevance_score,
@@ -326,20 +336,15 @@ class SessionRepository:
             )
 
     async def _upsert_claims(self, db: AsyncSession, session_id: UUID, state: ResearchState) -> None:
-        # Known limitation: `Claim.id` is minted per-question (e.g.
-        # "claim-rq-1-0"), not per-session, so two different sessions that
-        # happen to reuse the same research-question id would collide here.
-        # Out of scope to fix in Phase 3 without changing the agents' id
-        # scheme; noted for a future phase.
         verification_by_claim = {v.claim_id: v for v in state.verified_claims}
         for claim in state.claims:
             verification = verification_by_claim.get(claim.id)
-            row = await db.get(ClaimORM, claim.id)
+            row = await db.get(ClaimORM, _row_id(session_id, claim.id))
             if row is None:
                 row = ClaimORM(
-                    id=claim.id,
+                    id=_row_id(session_id, claim.id),
                     session_id=session_id,
-                    source_id=claim.source_id,
+                    source_id=_row_id(session_id, claim.source_id),
                     research_question_id=claim.research_question_id,
                     text=claim.text,
                 )
@@ -350,15 +355,17 @@ class SessionRepository:
                 row.verification_explanation = verification.explanation
         await db.flush()
 
-    async def _upsert_evidence(self, db: AsyncSession, state: ResearchState) -> None:
+    async def _upsert_evidence(
+        self, db: AsyncSession, session_id: UUID, state: ResearchState
+    ) -> None:
         for item in state.evidence:
-            row = await db.get(EvidenceORM, item.id)
+            row = await db.get(EvidenceORM, _row_id(session_id, item.id))
             if row is None:
                 db.add(
                     EvidenceORM(
-                        id=item.id,
-                        claim_id=item.claim_id,
-                        source_id=item.source_id,
+                        id=_row_id(session_id, item.id),
+                        claim_id=_row_id(session_id, item.claim_id),
+                        source_id=_row_id(session_id, item.source_id),
                         evidence_text=item.evidence_text,
                         evidence_type=item.evidence_type,
                         strength=item.strength,
@@ -375,10 +382,10 @@ class SessionRepository:
         for conflict in state.contradictions:
             db.add(
                 ContradictionORM(
-                    id=conflict.id,
+                    id=_row_id(session_id, conflict.id),
                     session_id=session_id,
-                    claim_a_id=conflict.claim_a_id,
-                    claim_b_id=conflict.claim_b_id,
+                    claim_a_id=_row_id(session_id, conflict.claim_a_id),
+                    claim_b_id=_row_id(session_id, conflict.claim_b_id),
                     conflict_type=conflict.conflict_type,
                     explanation=conflict.explanation,
                     resolution_status=conflict.resolution_status,
@@ -392,7 +399,7 @@ class SessionRepository:
         for risk in state.risks:
             db.add(
                 RiskORM(
-                    id=risk.id,
+                    id=_row_id(session_id, risk.id),
                     session_id=session_id,
                     category=risk.category,
                     description=risk.description,
@@ -411,7 +418,7 @@ class SessionRepository:
         for assumption in state.assumptions:
             db.add(
                 AssumptionORM(
-                    id=assumption.id,
+                    id=_row_id(session_id, assumption.id),
                     session_id=session_id,
                     text=assumption.text,
                     origin=assumption.origin,
@@ -510,7 +517,11 @@ class SessionRepository:
             await db.execute(delete(CitationORM).where(CitationORM.report_id == existing.id))
 
         for marker, source_id in report.citations.items():
-            db.add(CitationORM(report_id=existing.id, marker=marker, source_id=source_id))
+            db.add(
+                CitationORM(
+                    report_id=existing.id, marker=marker, source_id=_row_id(session_id, source_id)
+                )
+            )
 
     # -- users (Phase 8, docs/database-schema.md `users`) -----------------------
     # Deliberately methods on this repository rather than a second
