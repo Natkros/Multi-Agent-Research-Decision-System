@@ -426,3 +426,13 @@ def test_cost_per_task():
 def test_success_rate():
     assert metrics.success_rate(["completed", "completed", "failed"]) == 2 / 3
     assert metrics.success_rate([]) == 0.0
+
+
+def test_criterion_coverage_ignores_fallback_scores():
+    criteria = [
+        DecisionCriteria(name="cost", description="", weight=1.0, direction="minimize", scoring_method="weighted_score"),
+    ]
+    scores = [AlternativeScore(alternative="A", criterion="cost", score=5, rationale="r", is_fallback=True)]
+    matrix = DecisionMatrix(criteria=criteria, scores=scores, weighted_totals={"A": 5}, recommended="A")
+    state = ResearchState(request=_request(), decision_matrix=matrix, execution_metadata=_execution_metadata())
+    assert metrics.criterion_coverage(state) == 0.0

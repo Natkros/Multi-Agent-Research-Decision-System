@@ -194,7 +194,7 @@ def criterion_coverage(state: ResearchState) -> float | None:
     alternatives = {s.alternative for s in matrix.scores}
     if not alternatives:
         return None
-    scored_pairs = {(s.criterion, s.alternative) for s in matrix.scores}
+    scored_pairs = {(s.criterion, s.alternative) for s in matrix.scores if not s.is_fallback}
     fully_covered = sum(
         1
         for criterion in matrix.criteria

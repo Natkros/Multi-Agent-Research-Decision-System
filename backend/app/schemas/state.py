@@ -158,6 +158,7 @@ class AlternativeScore(BaseModel):
     score: float
     rationale: str
     evidence_ids: list[str] = Field(default_factory=list)
+    is_fallback: bool = False               # neutral placeholder, no model judgment
 
 
 class SensitivityResult(BaseModel):

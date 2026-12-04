@@ -206,6 +206,7 @@ export interface AlternativeScore {
   score: number;
   rationale: string;
   evidence_ids: string[];
+  is_fallback?: boolean;
 }
 
 export interface SensitivityResult {

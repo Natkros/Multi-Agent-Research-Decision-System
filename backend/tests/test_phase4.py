@@ -483,3 +483,39 @@ async def test_assumption_analyst_filters_ungrounded_affects() -> None:
     )
     assumption = next(a for a in output.assumptions if a.text == "Some assumption")
     assert assumption.affects == ["cost"]  # "Not A Real Alternative" dropped, "cost" kept
+
+
+async def test_decision_analyst_matches_reworded_names_and_retries_missing_pairs() -> None:
+    class _Partial(LocalProvider):
+        calls = 0
+
+        async def complete(self, **kwargs):
+            response = await super().complete(**kwargs)
+            if kwargs.get("response_schema") is decision_analyst._ScoreJudgments:
+                self.calls += 1
+                plan_ = _plan()
+                alt = plan_.alternatives[0]
+                crit = plan_.criteria[self.calls - 1].name
+                response.parsed = decision_analyst._ScoreJudgments(
+                    scores=[
+                        decision_analyst._ScoreJudgment(
+                            alternative=alt.upper(), criterion=crit.replace(" ", "_"), score=9.0
+                        )
+                    ]
+                )
+            return response
+
+    llm = _Partial()
+    output = await decision_analyst.run(
+        decision_analyst.DecisionAnalystInput(trace_id="t", plan=_plan(), evidence=_evidence(1)),
+        llm=llm,
+        model="m",
+    )
+    scores = output.decision_matrix.scores
+    assert llm.calls == 2
+    assert sum(not s.is_fallback for s in scores) == 2
+    assert all(s.score == 5.0 for s in scores if s.is_fallback)
+
+
+def test_score_schema_requires_scores() -> None:
+    assert "scores" in decision_analyst._ScoreJudgments.model_json_schema()["required"]

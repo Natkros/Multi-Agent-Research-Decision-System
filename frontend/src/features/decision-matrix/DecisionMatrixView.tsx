@@ -53,6 +53,8 @@ export function DecisionMatrixView({ researchId }: { researchId: string }) {
 
   const alternatives = Object.keys(matrix.weighted_totals);
   const maxTotal = Math.max(...Object.values(matrix.weighted_totals), 1);
+  const fallbackCount = matrix.scores.filter((s) => s.is_fallback).length;
+  const isSupported = fallbackCount < matrix.scores.length;
 
   return (
     <div className="space-y-6">
@@ -83,7 +85,7 @@ export function DecisionMatrixView({ researchId }: { researchId: string }) {
             </thead>
             <tbody>
               {alternatives.map((alt) => {
-                const isRecommended = alt === matrix.recommended;
+                const isRecommended = isSupported && alt === matrix.recommended;
                 const total = matrix.weighted_totals[alt] ?? 0;
                 return (
                   <tr key={alt} className={`border-b border-surface-border/60 ${isRecommended ? "bg-emerald-500/5" : ""}`}>
@@ -97,7 +99,10 @@ export function DecisionMatrixView({ researchId }: { researchId: string }) {
                       const score = matrix.scores.find((s) => s.alternative === alt && s.criterion === c.name);
                       return (
                         <td key={c.name} className="py-1.5 pr-3" title={score?.rationale}>
-                          <span className="font-mono text-slate-300">{score ? score.score.toFixed(1) : "-"}</span>
+                          <span className={`font-mono ${score?.is_fallback ? "text-amber-300" : "text-slate-300"}`}>
+                            {score ? score.score.toFixed(1) : "-"}
+                            {score?.is_fallback ? "*" : ""}
+                          </span>
                         </td>
                       );
                     })}
@@ -119,6 +124,12 @@ export function DecisionMatrixView({ researchId }: { researchId: string }) {
           </table>
         </div>
         <p className="mt-3 text-xs text-slate-500">Hover a score to see its rationale.</p>
+        {fallbackCount > 0 && (
+          <p className="mt-1 text-xs text-amber-300">
+            * {fallbackCount} of {matrix.scores.length} scores are neutral placeholders with no model judgment.
+            {!isSupported && " No recommendation is supported."}
+          </p>
+        )}
       </Card>
 
       <Card title="Sensitivity Analysis">

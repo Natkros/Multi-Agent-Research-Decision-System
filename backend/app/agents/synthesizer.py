@@ -138,6 +138,20 @@ async def run(input: SynthesizerInput, *, llm: LLMProvider, model: str) -> Synth
                     if decision_rationale
                     else _SENSITIVITY_WARNING
                 )
+        # Scale confidence by the share of scores the model actually judged,
+        # so placeholder scores can never read as a confident recommendation.
+        scores = input.decision_matrix.scores if input.decision_matrix is not None else []
+        fallbacks = sum(s.is_fallback for s in scores)
+        if fallbacks:
+            report.confidence = max(0.0, min(1.0, report.confidence)) * (1 - fallbacks / len(scores))
+            warning = (
+                f"{fallbacks} of {len(scores)} decision scores are neutral placeholders "
+                "(no model judgment); confidence is reduced accordingly."
+            )
+            if fallbacks == len(scores):
+                warning += " The recommendation is not supported by any scoring."
+                decision_rationale = f"No supported recommendation. {warning}"
+            limitations.insert(0, warning)
         report.limitations = limitations
         report.decision_rationale = decision_rationale
 

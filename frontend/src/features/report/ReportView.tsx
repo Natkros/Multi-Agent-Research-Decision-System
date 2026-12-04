@@ -231,7 +231,7 @@ function ComparativeTable({ report }: { report: import("@/types").FinalReport })
         </thead>
         <tbody>
           {report.alternatives.map((alt) => {
-            const isRecommended = alt === matrix.recommended;
+            const isRecommended = alt === matrix.recommended && matrix.scores.some((s) => !s.is_fallback);
             return (
               <tr key={alt} className={`border-b border-surface-border/60 ${isRecommended ? "bg-emerald-500/5" : ""}`}>
                 <td className="py-1.5 pr-3 font-medium text-slate-100">

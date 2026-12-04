@@ -1303,3 +1303,14 @@ operators).
   not cooperative (Phase 8). History/Settings pages are stubs (Phase 7).
 - `consistency` and `citation_coverage` approximations (Phase 9) remain as
   documented there.
+
+## Decision-scoring and fresh-install fixes
+
+- The Decision Analyst's response schema now requires `scores`; with a
+  default, `llama3.2:3b` returned `{}` and every score became the neutral 5.0.
+- Alternative/criterion names match ignoring case, spaces, `_` and `-`, and
+  pairs left unscored get one retry.
+- Placeholder scores are flagged (`AlternativeScore.is_fallback`), marked in
+  the UI, excluded from `criterion_coverage`, and scale report confidence
+  down (to 0 when every score is a placeholder).
+- `sqlalchemy[asyncio]`: SQLAlchemy 2.1 no longer installs `greenlet` itself.

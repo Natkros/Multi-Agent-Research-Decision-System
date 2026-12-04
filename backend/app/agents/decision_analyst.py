@@ -60,7 +60,14 @@ class _ScoreJudgment(BaseModel):
 
 
 class _ScoreJudgments(BaseModel):
-    scores: list[_ScoreJudgment] = Field(default_factory=list)
+    # Required on purpose: with a default, `{}` satisfies the JSON schema and
+    # small local models return exactly that.
+    scores: list[_ScoreJudgment]
+
+
+def _match_key(name: str) -> str:
+    """Models rewrite `operational_complexity` as "Operational complexity"."""
+    return "".join(ch for ch in name.lower() if ch not in " _-")
 
 
 class DecisionAnalystInput(BaseModel):
@@ -155,31 +162,47 @@ async def run(
             f"Pairs to score:\n{pairs}\n"
             f"Evidence:\n{evidence_summary}\n"
         )
-        t.tool_calls.append("llm.complete")
-        response = await llm.complete(
-            system=_SYSTEM,
-            messages=[{"role": "user", "content": prompt}],
-            model=model,
-            max_tokens=MAX_TOKENS,
-            temperature=0.0,
-            response_schema=_ScoreJudgments,
-        )
-        parsed = response.parsed
-        assert isinstance(parsed, _ScoreJudgments)
+        judgment_by_pair: dict[tuple[str, str], _ScoreJudgment] = {}
+        wanted = [(alt, c.name) for alt in alternatives for c in criteria]
+        tokens = 0
+        request_text = prompt
+        # At most 2 calls: one scoring pass, one retry for pairs left unscored.
+        for _attempt in range(2):
+            t.tool_calls.append("llm.complete")
+            response = await llm.complete(
+                system=_SYSTEM,
+                messages=[{"role": "user", "content": request_text}],
+                model=model,
+                max_tokens=MAX_TOKENS,
+                temperature=0.0,
+                response_schema=_ScoreJudgments,
+            )
+            tokens += response.total_tokens
+            parsed = response.parsed
+            assert isinstance(parsed, _ScoreJudgments)
+            for j in parsed.scores:
+                key = (_match_key(j.alternative), _match_key(j.criterion))
+                judgment_by_pair.setdefault(key, j)
+            missing = [
+                (alt, crit)
+                for alt, crit in wanted
+                if (_match_key(alt), _match_key(crit)) not in judgment_by_pair
+            ]
+            if not missing:
+                break
+            request_text = (
+                f"{prompt}\nReturn one entry in `scores` for EACH of these still-unscored "
+                "pairs, copying the names exactly:\n"
+                + "\n".join(f"- alternative={a!r} criterion={c!r}" for a, c in missing)
+            )
 
-        judgment_by_pair = {(j.alternative, j.criterion): j for j in parsed.scores}
-        criterion_names = {c.name for c in criteria}
         scores: list[AlternativeScore] = []
         for alt in alternatives:
             for c in criteria:
-                judgment = judgment_by_pair.get((alt, c.name))
-                if judgment is None or judgment.alternative not in alternatives or (
-                    judgment.criterion not in criterion_names
-                ):
-                    # No (or ungrounded) judgment for this pair: neutral
-                    # score, explained, never silently dropped from the
-                    # matrix (every alternative x criterion pair must
-                    # appear, see docs/state-schema.md DecisionMatrix).
+                judgment = judgment_by_pair.get((_match_key(alt), _match_key(c.name)))
+                if judgment is None:
+                    # Neutral, flagged and explained, never silently dropped
+                    # (every alternative x criterion pair must appear).
                     scores.append(
                         AlternativeScore(
                             alternative=alt,
@@ -187,6 +210,7 @@ async def run(
                             score=_NEUTRAL_SCORE,
                             rationale="No grounded model judgment for this pair; scored neutral.",
                             evidence_ids=[],
+                            is_fallback=True,
                         )
                     )
                     continue
@@ -228,7 +252,7 @@ async def run(
         meta = t.meta(
             agent_name="decision_analyst",
             trace_id=input.trace_id,
-            tokens=response.total_tokens,
+            tokens=tokens,
             model=response.model,
         )
 
