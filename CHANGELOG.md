@@ -1322,3 +1322,9 @@ operators).
   session could fail on save, or attach its rows to an earlier session's.
   Normalized tables now prefix the session id; the `state_snapshot` the API
   reads keeps the original ids. Rows written before this keep their old keys.
+
+## Frontend dependency security update
+
+- `npm audit fix` (lockfile only): Next.js 16.3.5 -> 16.5.0 plus `sharp`,
+  `source-map-js`, `zod`, `cross-spawn` and others, clearing 13 advisories
+  (2 critical, 3 high, 8 moderate) that failed the CI security scan.
