@@ -1328,3 +1328,8 @@ operators).
 - `npm audit fix` (lockfile only): Next.js 16.3.5 -> 16.5.0 plus `sharp`,
   `source-map-js`, `zod`, `cross-spawn` and others, clearing 13 advisories
   (2 critical, 3 high, 8 moderate) that failed the CI security scan.
+
+## Excluded opentelemetry-api 1.46.0
+
+- Its `get_logger()` made the other arguments keyword-only, so every request
+  through FastAPI raised `TypeError` and CI failed. 1.46.1 restored it.
