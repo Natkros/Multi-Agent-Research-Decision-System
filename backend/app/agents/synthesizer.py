@@ -39,6 +39,9 @@ from app.tools.llm_provider import LLMProvider
 
 MAX_TOKENS = 8_000
 
+# How far each fact-check verdict backs a claim; any other status counts as 0.
+_CLAIM_SUPPORT = {"VERIFIED": 1.0, "PARTIALLY_VERIFIED": 0.5}
+
 _SYSTEM = (
     "You are the Final Synthesizer in a decision-research system. Given the "
     "research plan, the evidence gathered, and its verification status, "
@@ -152,6 +155,22 @@ async def run(input: SynthesizerInput, *, llm: LLMProvider, model: str) -> Synth
                 warning += " The recommendation is not supported by any scoring."
                 decision_rationale = f"No supported recommendation. {warning}"
             limitations.insert(0, warning)
+        # The model's own confidence ignores the Fact Checker, so scale it by
+        # how much of the evidence was actually supported.
+        claim_ids = {e.claim_id for e in input.evidence}
+        if claim_ids:
+            support = sum(
+                _CLAIM_SUPPORT.get(_verification_status(claim_id), 0.0) for claim_id in claim_ids
+            ) / len(claim_ids)
+        else:
+            support = 0.0
+        if support < 1.0:
+            report.confidence = max(0.0, min(1.0, report.confidence)) * support
+            limitations.insert(
+                0,
+                f"Fact-check claim support is {support:.0%} across {len(claim_ids)} claim(s); "
+                "confidence is reduced accordingly.",
+            )
         report.limitations = limitations
         report.decision_rationale = decision_rationale
 

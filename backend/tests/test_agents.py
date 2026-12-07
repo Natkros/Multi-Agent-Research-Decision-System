@@ -9,6 +9,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
+
 from app.agents import (
     contradiction_detector,
     evidence_analyst,
@@ -509,3 +511,52 @@ async def test_contradiction_detector_no_op_below_two_claims() -> None:
     )
     assert output.contradictions == []
     assert output.agent_run.tokens == 0
+
+
+@pytest.mark.parametrize(
+    ("statuses", "expected"),
+    [
+        (["VERIFIED", "VERIFIED"], 0.8),
+        (["VERIFIED", "UNSUPPORTED"], 0.4),
+        (["PARTIALLY_VERIFIED", "PARTIALLY_VERIFIED"], 0.4),
+        (["UNSUPPORTED", "CONTRADICTED"], 0.0),
+        (["VERIFIED"], 0.4),  # the second claim was never checked
+    ],
+)
+async def test_synthesizer_confidence_reflects_claim_support(statuses, expected) -> None:
+    class _Confident(LocalProvider):
+        async def complete(self, **kwargs):
+            response = await super().complete(**kwargs)
+            response.parsed.confidence = 0.8
+            return response
+
+    evidence = [
+        EvidenceItem(
+            id=f"ev-{i}", claim_id=f"claim-{i}", evidence_text="t", source_id="src-1",
+            evidence_type="documentation", strength="moderate", confidence=0.5, limitations=None,
+        )
+        for i in range(2)
+    ]
+    verified = [
+        ClaimVerification(
+            claim_id=f"claim-{i}", status=status, supporting_sources=[],
+            contradicting_sources=[], confidence=0.5, explanation="",
+        )
+        for i, status in enumerate(statuses)
+    ]
+    plan = ResearchPlan(
+        objective="o", decision_type="build_vs_buy", alternatives=["A", "B"], criteria=[],
+        research_questions=[], required_evidence=[], constraints=[], assumptions=[],
+    )
+
+    output = await synthesizer.run(
+        synthesizer.SynthesizerInput(
+            request=_request(), plan=plan, sources=[], evidence=evidence, verified_claims=verified
+        ),
+        llm=_Confident(),
+        model="m",
+    )
+
+    assert output.draft_report.confidence == pytest.approx(expected)
+    reduced = any("claim support" in item for item in output.draft_report.limitations)
+    assert reduced == (expected < 0.8)

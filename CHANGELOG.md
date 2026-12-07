@@ -1333,3 +1333,10 @@ operators).
 
 - Its `get_logger()` made the other arguments keyword-only, so every request
   through FastAPI raised `TypeError` and CI failed. 1.46.1 restored it.
+
+## Confidence reflects fact-check results
+
+- Report confidence is now the synthesizer's figure scaled by claim support
+  (verified 1, partially verified 0.5, anything else 0), with the share noted
+  in `limitations`. A report whose claims are all unsupported shows 0%.
+  Previously it could show 80%. Reports saved earlier are not recalculated.
