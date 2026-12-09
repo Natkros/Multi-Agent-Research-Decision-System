@@ -36,6 +36,11 @@ dev = [
     "mypy>=1.13",
     "pip-audit>=2.7",
 ]
+# Only for scripts/evaluate_retrieval.py with a corpus containing PDF/DOCX.
+eval = [
+    "pypdf>=5.0",
+    "python-docx>=1.1",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

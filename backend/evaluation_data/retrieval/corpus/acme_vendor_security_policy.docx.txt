@@ -1,0 +1,16 @@
+Acme Vendor Security Policy
+1. Purpose and Scope
+This policy defines the minimum security requirements that third-party vendors must meet before receiving access to Acme systems or data. It applies to all vendors classified as Tier 1 or Tier 2 under Acme's vendor risk framework.
+2. Vendor Risk Tiers
+Vendors are assigned a risk tier at onboarding based on the sensitivity of data they can access and the criticality of the systems they touch.
+Tier | Criteria | Review Frequency
+Tier 1 | Access to customer PII or production systems | Annual, on-site audit
+Tier 2 | Access to internal-only, non-customer data | Annual, self-assessment
+Tier 3 | No data access (e.g. facilities vendors) | Every 3 years
+3. Minimum Security Requirements
+Tier 1 vendors must maintain SOC 2 Type II certification (or equivalent), encrypt data at rest and in transit using AES-256 or stronger, and notify Acme of any security incident affecting Acme data within 24 hours of discovery.
+Tier 2 vendors must maintain a documented information security policy and encrypt data in transit using TLS 1.2 or higher. A formal certification is recommended but not required.
+4. Offboarding
+When a vendor relationship ends, Acme revokes all vendor system access within 5 business days and requires written confirmation that any Acme data held by the vendor has been securely deleted within 30 days.
+5. Contract Review Cadence
+Tier 1 vendor contracts are reviewed annually by Legal and Security jointly. In Q2 2025, 14 of Acme's 19 Tier 1 vendor contracts were renewed with updated security addenda; the remaining 5 are scheduled for renewal in Q3 2025.

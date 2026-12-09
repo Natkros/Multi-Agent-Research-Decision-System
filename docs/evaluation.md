@@ -93,3 +93,40 @@ extension). CI does not block on absolute metric thresholds in Phase 9 (no
 tuned baseline exists yet); it blocks on the harness executing successfully and
 metrics being computed for every benchmark question — thresholds are set once a
 baseline run establishes realistic numbers.
+
+## 5. Retrieval benchmark (103 questions)
+
+A second, separate set measures `app/retrieval/` alone: document question
+answering with no LLM. The questions and the fictional company documents come
+from the `multimodal-rag-platform` project.
+
+```bash
+python scripts/evaluate_retrieval.py --embeddings sentence-transformers
+```
+
+For each question it reports whether an expected document was retrieved (hit,
+recall, MRR) and whether the expected answer text was in the retrieved chunks
+(answer, full), comparing keyword, semantic, hybrid and hybrid + reranker.
+
+What the committed corpus (`backend/evaluation_data/retrieval/corpus`, 8
+documents) covers: 83 of the 103 questions. 9 questions are unanswerable or
+ambiguous and have no retrieval target. 11 need documents that are not
+committed (a research paper) or need OCR or vision (a scanned PDF and a
+chart). With `--corpus-dir` pointing at the original documents (install
+`.[eval]` for PDF and Word), 90 are scored.
+
+Baseline at top 3, as the app runs it (hybrid, no reranker):
+
+| Corpus | Embeddings | Hit | MRR | Answer coverage |
+|---|---|---|---|---|
+| 8 committed documents | default `local` (hash fake) | 0.96 | 0.75 | 0.92 |
+| 8 committed documents | `sentence-transformers` | 1.00 | 0.98 | 0.99 |
+| 11 original documents | default `local` (hash fake) | 0.99 | 0.49 | 0.94 |
+| 11 original documents | `sentence-transformers` | 1.00 | 0.98 | 0.97 |
+
+Keyword search alone scores 0.98 MRR or better, so these questions share a
+lot of wording with their sources and do not stress semantic matching much.
+
+Known gaps this exposes: the default `EMBEDDING_PROVIDER=local` is a hash
+fake that lowers ranking quality, and the Researcher agent does not call the
+reranker.

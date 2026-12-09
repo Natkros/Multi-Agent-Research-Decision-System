@@ -1,0 +1,15 @@
+Acme Corporation — Customer Support Service Level Agreement
+1. Support Tiers and Response Times
+Acme offers three customer support tiers, each with a distinct guaranteed first-response time and resolution target, detailed in the table below.
+Plan | First Response | Critical Issue Resolution Target | Support Channels
+Starter | 1 business day | 5 business days | Email only
+Pro | 4 business hours | 1 business day | Email and live chat
+Enterprise | 30 minutes | 4 hours | Email, live chat, and dedicated phone line
+2. Uptime Guarantee and Service Credits
+Enterprise plan customers receive a contractual uptime guarantee of 99.9% measured monthly. If monthly uptime falls below 99.9%, the customer receives a service credit of 10% of that month's fees; if uptime falls below 99.0%, the credit increases to 25% of that month's fees. Service credits must be requested within 30 days of the qualifying month and are capped at 100% of that month's invoice.
+3. Escalation Path
+A support ticket that has not received a substantive update within twice its plan's first-response window is automatically escalated to a Senior Support Engineer. If an Enterprise customer's critical issue is not resolved within its 4-hour target, the ticket is automatically escalated to the Head of Customer Success, who must contact the customer directly within 30 minutes of escalation.
+4. Exclusions
+The uptime guarantee does not apply to scheduled maintenance windows (announced at least 48 hours in advance), outages caused by a customer's own misconfiguration, or force majeure events. Scheduled maintenance is capped at 4 hours per calendar month and is performed outside of 9am-6pm in the customer's primary time zone whenever possible.
+5. Plan Changes
+A customer may upgrade their support plan at any time, effective immediately upon confirmation. Downgrades take effect at the start of the next billing cycle, and a downgrade from Enterprise to any lower tier requires 15 days' written notice to allow for an orderly transition of any dedicated support arrangements.

@@ -1340,3 +1340,10 @@ operators).
   (verified 1, partially verified 0.5, anything else 0), with the share noted
   in `limitations`. A report whose claims are all unsupported shows 0%.
   Previously it could show 80%. Reports saved earlier are not recalculated.
+
+## 103-question retrieval benchmark
+
+- `scripts/evaluate_retrieval.py`, `app/evaluation/retrieval_benchmark.py`,
+  the dataset and an 8-document text corpus, plus a keyword-search regression
+  test. Optional `eval` extra for PDF/Word corpora. Results and known gaps:
+  `docs/evaluation.md` §5.
